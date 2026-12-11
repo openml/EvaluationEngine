@@ -2,6 +2,8 @@ package org.openml.webapplication.fantail.dc.statistical;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import org.openml.webapplication.fantail.dc.Characterizer;
 
@@ -23,35 +25,58 @@ public class SimpleMetaFeatures extends Characterizer {
 		return ids;
 	}
 
+	private Double computeAutocorrelation(Instances dataset){
+		boolean anyClassUndefined = dataset.classIndex() < 0 || IntStream.range(0, dataset.numInstances())
+				.mapToObj(dataset::get)
+				.map(Instance::classValue).anyMatch(d -> d.isNaN());
+		if (anyClassUndefined){
+			return null;  // AutoCorrelation is undefined if any target value is NaN
+		}
+
+		boolean canComputeCorrelation = dataset.classAttribute().isNumeric() || dataset.classAttribute().isNominal();
+		if (dataset.numInstances() == 1  || !canComputeCorrelation) {
+			return 1.0;
+		}
+		double timeBasedChanges = 0.0;
+		if (dataset.classAttribute().isNumeric()) {
+			timeBasedChanges = IntStream.range(0, dataset.numInstances() - 1)
+					.mapToDouble(i -> Math.abs(dataset.get(i).classValue() - dataset.get(i + 1).classValue()))
+					.sum();
+		} else if (dataset.classAttribute().isNominal()) {
+			timeBasedChanges = IntStream.range(0, dataset.numInstances() - 1)
+					.filter(i -> dataset.get(i).classValue()  != dataset.get(i+1).classValue() )
+					.count();
+		}
+		return (dataset.numInstances() - 1 - timeBasedChanges) / (dataset.numInstances() - 1.0);
+
+	}
+
 	protected Map<String, Double> characterize(Instances dataset) {
 		Map<String, Double> qualities = new HashMap<String, Double>();
 		
-		Double NumberOfInstances = 0.0 + dataset.size();
-		Double NumberOfFeatures = 0.0 + dataset.numAttributes();
+		double NumberOfInstances = 0.0 + dataset.size();
+		double NumberOfFeatures = 0.0 + dataset.numAttributes();
 		Double Dimensionality = (NumberOfInstances > 0 ? NumberOfFeatures / NumberOfInstances : 0);
 
-		Double NumberOfInstancesWithMissingValues = null;
-		Double NumberOfMissingValues = null;
-		Double PercentageOfInstancesWithMissingValues = null;
-		Double PercentageOfMissingValues = null;
-		Double NumberOfNumericFeatures = null;
-		Double NumberOfSymbolicFeatures = null;
-		Double NumberOfBinaryFeatures = null;
-		Double PercentageOfNumericFeatures = null;
-		Double PercentageOfSymbolicFeatures = null;
-		Double PercentageOfBinaryFeatures = null;
-		Double AutoCorrelation = null;
+		double NumberOfInstancesWithMissingValues;
+		double NumberOfMissingValues;
+		Double PercentageOfInstancesWithMissingValues;
+		Double PercentageOfMissingValues;
+		Double PercentageOfNumericFeatures;
+		Double PercentageOfSymbolicFeatures;
+		Double PercentageOfBinaryFeatures;
+		Double AutoCorrelation = computeAutocorrelation(dataset);
 
-		Double NumberOfClasses = null;
-		Double MajorityClassSize = null;
-		Double MinorityClassSize = null;
-		Double MajorityClassPercentage = null;
-		Double MinorityClassPercentage = null;
+		Double NumberOfClasses;
+		Double MajorityClassSize;
+		Double MinorityClassSize;
+		Double MajorityClassPercentage;
+		Double MinorityClassPercentage;
 
 		// Features
-		NumberOfNumericFeatures = 0.0;
-		NumberOfSymbolicFeatures = 0.0;
-		NumberOfBinaryFeatures = 0.0;
+		double NumberOfNumericFeatures = 0.0;
+		double NumberOfSymbolicFeatures = 0.0;
+		double NumberOfBinaryFeatures = 0.0;
 		for (int i = 0; i < dataset.numAttributes(); ++i) {
 			Attribute att = dataset.attribute(i);
 			if (att.isNumeric())
@@ -62,7 +87,7 @@ public class SimpleMetaFeatures extends Characterizer {
 					NumberOfBinaryFeatures++;
 			}
 		}
-		PercentageOfNumericFeatures = (NumberOfFeatures > 0 ? NumberOfNumericFeatures / NumberOfFeatures * 100 : null); 
+		PercentageOfNumericFeatures = (NumberOfFeatures > 0 ? NumberOfNumericFeatures / NumberOfFeatures * 100 : null);
 		PercentageOfSymbolicFeatures = (NumberOfFeatures > 0 ? NumberOfSymbolicFeatures / NumberOfFeatures * 100 : null);
 		PercentageOfBinaryFeatures = (NumberOfFeatures > 0 ? NumberOfBinaryFeatures / NumberOfFeatures * 100 : null);
 
@@ -83,32 +108,6 @@ public class SimpleMetaFeatures extends Characterizer {
 		PercentageOfInstancesWithMissingValues = (NumberOfInstances > 0 ? NumberOfInstancesWithMissingValues / NumberOfInstances * 100 : null);
 		PercentageOfMissingValues = (NumberOfFeatures * NumberOfInstances > 0 ? NumberOfMissingValues / (NumberOfFeatures * NumberOfInstances) * 100 : null);
 
-		// AutoCorrelation
-		if (dataset.classIndex() >= 0) {
-			Double TimeBasedChanges = 0.0;
-			Double classCur = dataset.get(0).classValue();
-			Double classPrev;
-			for (int i = 1; i < dataset.numInstances(); i++) {
-				classPrev = classCur;
-				classCur = dataset.get(i).classValue();
-				if(classCur.isNaN()){
-					TimeBasedChanges = null;
-					break;  // AutoCorrelation is undefined.
-				}
-				if (dataset.classAttribute().isNumeric()) {
-					TimeBasedChanges += Math.abs(classPrev - classCur);
-				} else if (dataset.classAttribute().isNominal()) {
-					TimeBasedChanges += (classPrev.equals(classCur) ? 0 : 1);
-				}
-			}
-			if(TimeBasedChanges == null){
-				// AutoCorrelation is undefined if any target value is NaN
-			} else if (NumberOfInstances > 1){
-				AutoCorrelation = (NumberOfInstances - 1 - TimeBasedChanges) / (NumberOfInstances - 1.0);
-			} else {
-				AutoCorrelation = 1.0;
-			}
-		}
 		
 		// Class properties
 		if (dataset.classIndex() < 0) {
