@@ -26,24 +26,15 @@ public class TestSplitGenerationConstant extends BaseTestFramework {
 	private static final File TASK_SPLIT_HASHES = new File("data/test/splits/task_splits_hashes.csv"); 
 	
 	@Test
-	public void testFromCsv() throws FileNotFoundException, IOException {
+	public void testFromCsv() throws Exception {
         Iterable <CSVRecord> records = CSVFormat.DEFAULT.withFirstRecordAsHeader().parse(new FileReader(TASK_SPLIT_HASHES));
-        Set<Integer> missmatches = new TreeSet<>();
-        Set<Integer> generationErros = new TreeSet<>();
         for (CSVRecord record : records) {
         	int taskId = Integer.parseInt(record.get("task_id"));
         	String md5Hash = record.get("md5_hash");
-        	try { 
-        		GenerateFolds gf = new GenerateFolds(client_read_live, taskId, 0);
-        		String generatedMd5Hash = DigestUtils.md5Hex(gf.getSplits().toString());
-        		if (!generatedMd5Hash.equals(md5Hash)) {
-        			missmatches.add(taskId);
-        		}
-        	} catch(Exception e) {
-        		generationErros.add(taskId);
-        	}
+
+			GenerateFolds gf = new GenerateFolds(client_read_live, taskId, 0);
+			String generatedMd5Hash = DigestUtils.md5Hex(gf.getSplits().toString());
+			assertEquals(generatedMd5Hash, md5Hash);
         }
-        assertEquals(generationErros.size(), 0);
-        assertEquals(missmatches.size(), 0);
 	}
 }
