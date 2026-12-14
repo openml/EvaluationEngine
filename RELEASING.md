@@ -1,4 +1,4 @@
-# Releasing Openml Croissant
+# Releasing Openml Evaluation Engine
 ## Create release branch
 Create a release branch from `develop`, named `release/v[MAJOR].[MINOR].[PATCH].
 
